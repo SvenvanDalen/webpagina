@@ -1,0 +1,58 @@
+name: Test, bouw en publiceer
+
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, edited, labeled, unlabeled, closed, reopened, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # A message edited by someone else must be approved again.
+  moderate:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Trek goedkeuring in na bewerking
+        if: >-
+          github.event_name == 'issues' && github.event.action == 'edited' &&
+          github.event.sender.login != github.repository_owner &&
+          contains(github.event.issue.labels.*.name, 'goedgekeurd')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: gh issue edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label goedgekeurd
+
+  deploy:
+    needs: moderate
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: npm run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

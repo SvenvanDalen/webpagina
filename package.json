@@ -1,0 +1,10 @@
+{
+  "name": "webpagina",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "node backend/build.mjs",
+    "preview": "node backend/build.mjs && node backend/preview.mjs"
+  }
+}
